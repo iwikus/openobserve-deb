@@ -16,41 +16,73 @@ Version: ${version}-1
 Section: admin
 Priority: optional
 Architecture: $arch
-Depends: adduser, systemd, openssl
+Depends: adduser, systemd, openssl, debconf
 Maintainer: openobserve-deb maintainers
 Homepage: https://openobserve.ai/
 Description: OpenObserve observability platform (OSS)
  Unofficial Debian package of the OpenObserve OSS binary.
 CONTROL
+cat >"$root/DEBIAN/templates" <<'TEMPLATES'
+Template: openobserve/root_email
+Type: string
+Default: root@localhost
+Description: OpenObserve root user email:
+ Enter the email address for the initial OpenObserve root account.
+
+Template: openobserve/root_password
+Type: password
+Description: OpenObserve root user password:
+ Enter a password for the initial root account (8-128 characters,
+ including lowercase, uppercase, a digit and a special character).
+TEMPLATES
+cat >"$root/DEBIAN/config" <<'CONFIG'
+#!/bin/sh
+set -e
+. /usr/share/debconf/confmodule
+if [ "$1" = configure ] && [ ! -e /etc/openobserve/openobserve.env ]; then
+  db_input high openobserve/root_email || true
+  db_input high openobserve/root_password || true
+  db_go || true
+fi
+exit 0
+CONFIG
+chmod 0755 "$root/DEBIAN/config"
 cat >"$root/DEBIAN/postinst" <<'POSTINST'
 #!/bin/sh
 set -e
 case "$1" in
   configure)
+    . /usr/share/debconf/confmodule
     getent group openobserve >/dev/null || addgroup --system openobserve
     getent passwd openobserve >/dev/null || adduser --system --ingroup openobserve --no-create-home --home /var/lib/openobserve --shell /usr/sbin/nologin openobserve
     install -d -o openobserve -g openobserve -m 0750 /var/lib/openobserve
     install -d -o root -g root -m 0750 /etc/openobserve
     if [ ! -e /etc/openobserve/openobserve.env ]; then
-      lower="$(tr -dc 'a-z' </dev/urandom | head -c 1)"
-      upper="$(tr -dc 'A-Z' </dev/urandom | head -c 1)"
-      digit="$(tr -dc '0-9' </dev/urandom | head -c 1)"
-      special="$(tr -dc '@%+!' </dev/urandom | head -c 1)"
-      rest="$(openssl rand -base64 48 | tr -dc 'A-Za-z0-9@%+!' | head -c 28)"
-      password="$(printf '%s%s%s%s%s' "$lower" "$upper" "$digit" "$special" "$rest" | fold -w1 | shuf | tr -d '\n')"
+      db_get openobserve/root_email
+      root_email="$RET"
+      db_get openobserve/root_password
+      password="$RET"
+      if [ -z "$password" ]; then
+        lower="$(tr -dc 'a-z' </dev/urandom | head -c 1)"
+        upper="$(tr -dc 'A-Z' </dev/urandom | head -c 1)"
+        digit="$(tr -dc '0-9' </dev/urandom | head -c 1)"
+        special="$(tr -dc '@%+!' </dev/urandom | head -c 1)"
+        rest="$(openssl rand -base64 48 | tr -dc 'A-Za-z0-9@%+!' | head -c 28)"
+        password="$(printf '%s%s%s%s%s' "$lower" "$upper" "$digit" "$special" "$rest" | fold -w1 | shuf | tr -d '\n')"
+        echo "OpenObserve generated an initial password. Read it from /etc/openobserve/openobserve.env."
+      fi
       umask 077
       {
         printf '%s\n' 'ZO_DATA_DIR=/var/lib/openobserve'
-        printf '%s\n' 'ZO_ROOT_USER_EMAIL=root@localhost'
+        printf 'ZO_ROOT_USER_EMAIL=%s\n' "$root_email"
         printf 'ZO_ROOT_USER_PASSWORD=%s\n' "$password"
       } >/etc/openobserve/openobserve.env
       chmod 0600 /etc/openobserve/openobserve.env
+      db_purge
     fi
     chown root:root /etc/openobserve/openobserve.env
     chmod 0600 /etc/openobserve/openobserve.env
     systemctl daemon-reload || true
-    systemctl enable openobserve.service >/dev/null 2>&1 || true
-    systemctl restart openobserve.service >/dev/null 2>&1 || systemctl start openobserve.service >/dev/null 2>&1 || true
     ;;
 esac
 exit 0
