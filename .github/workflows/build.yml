@@ -8,6 +8,11 @@ on:
         description: "Final upstream version (for example 1.2.0); leave empty to detect latest"
         required: false
         type: string
+      package_revision:
+        description: "Debian package revision (use 2 to rebuild an existing upstream release)"
+        required: false
+        default: "1"
+        type: string
 permissions:
   contents: write
 concurrency:
@@ -25,6 +30,7 @@ jobs:
       - id: version
         env:
           REQUESTED_VERSION: ${{ inputs.version }}
+          REQUESTED_REVISION: ${{ inputs.package_revision }}
           GH_TOKEN: ${{ github.token }}
         run: |
           if [ -n "$REQUESTED_VERSION" ]; then
@@ -33,9 +39,12 @@ jobs:
           else
             version="$(bash scripts/latest-stable-version.sh)"
           fi
+          revision="${REQUESTED_REVISION:-1}"
+          [[ "$revision" =~ ^[0-9]+$ ]] || { echo "Debian revision must be a positive integer." >&2; exit 1; }
           tag="openobserve-v$version"
-          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then echo "build=false" >> "$GITHUB_OUTPUT"; else echo "build=true" >> "$GITHUB_OUTPUT"; fi
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 && [ "$revision" = "1" ]; then echo "build=false" >> "$GITHUB_OUTPUT"; else echo "build=true" >> "$GITHUB_OUTPUT"; fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "revision=$revision" >> "$GITHUB_OUTPUT"
   build:
     needs: select-version
     if: needs.select-version.outputs.build == 'true'
@@ -53,10 +62,10 @@ jobs:
           mkdir -p "build/${{ matrix.arch }}" dist
           bash scripts/download-upstream.sh "${{ needs.select-version.outputs.version }}" "${{ matrix.arch }}"
       - name: Build Debian package
-        run: bash scripts/build-package.sh "${{ needs.select-version.outputs.version }}" "${{ matrix.arch }}"
+        run: bash scripts/build-package.sh "${{ needs.select-version.outputs.version }}" "${{ matrix.arch }}" "${{ needs.select-version.outputs.revision }}"
       - name: Validate package metadata and maintainer scripts
         run: |
-          package="dist/openobserve_${{ needs.select-version.outputs.version }}-1_${{ matrix.arch }}.deb"
+          package="dist/openobserve_${{ needs.select-version.outputs.version }}-${{ needs.select-version.outputs.revision }}_${{ matrix.arch }}.deb"
           test "$(dpkg-deb -f "$package" Package)" = openobserve
           test "$(dpkg-deb -f "$package" Architecture)" = "${{ matrix.arch }}"
           dpkg-deb --control "$package" "$RUNNER_TEMP/openobserve-control"
@@ -65,7 +74,7 @@ jobs:
           sh -n "$RUNNER_TEMP/openobserve-control/postrm"
       - uses: actions/upload-artifact@v4
         with:
-          name: openobserve-${{ needs.select-version.outputs.version }}-${{ matrix.arch }}
+          name: openobserve-${{ needs.select-version.outputs.version }}-${{ needs.select-version.outputs.revision }}-${{ matrix.arch }}
           path: dist/*.deb
           if-no-files-found: error
           retention-days: 30
@@ -76,13 +85,19 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          pattern: openobserve-${{ needs.select-version.outputs.version }}-*
+          pattern: openobserve-${{ needs.select-version.outputs.version }}-${{ needs.select-version.outputs.revision }}-*
           path: dist
           merge-multiple: true
       - name: Create GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.select-version.outputs.version }}
+          REVISION: ${{ needs.select-version.outputs.revision }}
         run: |
           test "$(find dist -maxdepth 1 -name '*.deb' | wc -l)" -eq 2
-          gh release create "openobserve-v$VERSION" dist/*.deb --repo "$GITHUB_REPOSITORY" --title "OpenObserve $VERSION Debian packages" --notes "Unofficial OpenObserve OSS packages. Architectures: amd64 and arm64; no SIMD."
+          tag="openobserve-v$VERSION"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$tag" dist/*.deb --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$tag" dist/*.deb --repo "$GITHUB_REPOSITORY" --title "OpenObserve $VERSION Debian packages" --notes "Unofficial OpenObserve OSS packages. Architectures: amd64 and arm64; no SIMD."
+          fi
