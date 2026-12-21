@@ -71,7 +71,7 @@ chmod 0755 "$root/DEBIAN/prerm"
 cat >"$root/DEBIAN/postrm" <<'POSTRM'
 #!/bin/sh
 set -e
-if [ "$1" = remove ] || [ "$1" = purge"; then
+if [ "$1" = remove ] || [ "$1" = purge ]; then
   systemctl daemon-reload >/dev/null 2>&1 || true
 fi
 exit 0
