@@ -35,8 +35,8 @@ case "$1" in
       lower="$(tr -dc 'a-z' </dev/urandom | head -c 1)"
       upper="$(tr -dc 'A-Z' </dev/urandom | head -c 1)"
       digit="$(tr -dc '0-9' </dev/urandom | head -c 1)"
-      special="$(tr -dc '@#%+=_' </dev/urandom | head -c 1)"
-      rest="$(openssl rand -base64 48 | tr -dc 'A-Za-z0-9@#%+=_' | head -c 28)"
+      special="$(tr -dc '@%+!' </dev/urandom | head -c 1)"
+      rest="$(openssl rand -base64 48 | tr -dc 'A-Za-z0-9@%+!' | head -c 28)"
       password="$(printf '%s%s%s%s%s' "$lower" "$upper" "$digit" "$special" "$rest" | fold -w1 | shuf | tr -d '\n')"
       umask 077
       {
