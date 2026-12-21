@@ -23,18 +23,47 @@ sudo apt update
 sudo apt install openobserve
 ```
 
+During installation, APT asks for the initial root email and password. The password must be 8-128 characters and contain lowercase and uppercase letters, a digit, and a special character. If installation runs non-interactively, a random password is generated instead.
+
+The service is **not started automatically**. Before starting it, you can edit:
+
+```bash
+sudo nano /etc/openobserve/openobserve.env
+```
+
+Then start OpenObserve:
+
+```bash
+sudo systemctl enable --now openobserve
+```
+
 ## Package details
 
 - Binary: `/usr/bin/openobserve`
 - systemd service: `openobserve.service`
-- Environment file: `/etc/openobserve/openobserve.env`
+- Environment file: `/etc/openobserve/openobserve.env` (root-only, mode 0600)
 - Default data directory: `/var/lib/openobserve`
 - Runs as the `openobserve` system user.
-- An initial password is generated during first installation and stored in `/etc/openobserve/openobserve.env`. Read it with `sudo cat /etc/openobserve/openobserve.env`.
 - Configuration and credentials are preserved during upgrades.
 - To change the data directory, set `ZO_DATA_DIR` in the environment file and grant the `openobserve` user write access.
 
 The web interface listens on port **5080** by default.
+
+## Changing credentials
+
+The `ZO_ROOT_USER_EMAIL` and `ZO_ROOT_USER_PASSWORD` values in the environment file are used to create the root account on the **first startup only**. Changing them later does not change the existing account.
+
+After the first startup, change the account credentials in the OpenObserve UI under **IAM / Users**. If you need to reset the root credentials because you cannot log in, stop the service, update the two values in the environment file, and run:
+
+```bash
+sudo systemctl stop openobserve
+sudo -u openobserve env \
+  ZO_ROOT_USER_EMAIL="$(sudo sed -n 's/^ZO_ROOT_USER_EMAIL=//p' /etc/openobserve/openobserve.env)" \
+  ZO_ROOT_USER_PASSWORD="$(sudo sed -n 's/^ZO_ROOT_USER_PASSWORD=//p' /etc/openobserve/openobserve.env)" \
+  ZO_DATA_DIR=/var/lib/openobserve \
+  /usr/bin/openobserve reset -c root
+sudo systemctl start openobserve
+```
 
 ## Releases and builds
 
