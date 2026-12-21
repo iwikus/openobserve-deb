@@ -4,7 +4,7 @@ if [[ $# -lt 2 || $# -gt 3 ]]; then echo "Usage: $0 VERSION amd64|arm64 [DEBIAN_
 version="$1"; arch="$2"; revision="${3:-1}"
 [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Invalid stable version: $version" >&2; exit 2; }
 [[ "$arch" == amd64 || "$arch" == arm64 ]] || { echo "Unsupported architecture: $arch" >&2; exit 2; }
-[[ "$revision" =~ ^[0-9]+$ ]] || { echo "Invalid Debian revision: $revision" >&2; exit 2; }
+[[ "$revision" =~ ^[1-9][0-9]*$ ]] || { echo "Invalid Debian revision: $revision" >&2; exit 2; }
 root="build/package-$arch"
 package="dist/openobserve_${version}-${revision}_${arch}.deb"
 rm -rf "$root"
@@ -35,7 +35,13 @@ Template: openobserve/root_password
 Type: password
 Description: OpenObserve root user password:
  Enter a password for the initial root account (8-128 characters,
- including lowercase, uppercase, a digit and a special character).
+ including lowercase, uppercase, a digit and one of @ % + !).
+
+Template: openobserve/password_invalid
+Type: error
+Description: Invalid OpenObserve root password
+Use 8-128 characters with lowercase and uppercase letters, a digit,
+and at least one of @ % + !. Use only letters, digits and these symbols.
 TEMPLATES
 cat >"$root/DEBIAN/config" <<'CONFIG'
 #!/bin/sh
@@ -43,8 +49,28 @@ set -e
 . /usr/share/debconf/confmodule
 if [ "$1" = configure ] && [ ! -e /etc/openobserve/openobserve.env ]; then
   db_input high openobserve/root_email || true
-  db_input high openobserve/root_password || true
   db_go || true
+  while :; do
+    db_input high openobserve/root_password || true
+    db_go || true
+    db_get openobserve/root_password
+    password="$RET"
+    if [ -z "$password" ]; then
+      break
+    fi
+    length=${#password}
+    if [ "$length" -ge 8 ] && [ "$length" -le 128 ] &&
+       printf '%s' "$password" | grep -q '[a-z]' &&
+       printf '%s' "$password" | grep -q '[A-Z]' &&
+       printf '%s' "$password" | grep -q '[0-9]' &&
+       printf '%s' "$password" | grep -q '[@%+!]' &&
+       ! printf '%s' "$password" | grep -q '[^A-Za-z0-9@%+!]'; then
+      break
+    fi
+    db_fset openobserve/root_password seen false
+    db_input high openobserve/password_invalid || true
+    db_go || true
+  done
 fi
 exit 0
 CONFIG
