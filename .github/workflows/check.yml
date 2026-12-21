@@ -1,0 +1,27 @@
+name: Validate packaging
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install validation tools
+        run: sudo apt-get update && sudo apt-get install -y shellcheck
+      - name: Shell syntax
+        run: |
+          bash -n scripts/latest-stable-version.sh
+          bash -n scripts/download-upstream.sh
+          bash -n scripts/build-package.sh
+      - name: ShellCheck
+        run: shellcheck scripts/*.sh
+      - name: Check final-version filter
+        run: |
+          printf '%s\n' 'v2.0.0-rc1' 'v1.9.9' 'v2.0.0' 'v2.0.1-beta' |
+            grep -E '^v?[0-9]+\.[0-9]+\.[0-9]+$' |
+            grep -qx 'v2.0.0'
