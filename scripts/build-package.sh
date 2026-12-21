@@ -42,6 +42,14 @@ Type: error
 Description: Invalid OpenObserve root password
 Use 8-128 characters with lowercase and uppercase letters, a digit,
 and at least one of @ % + !. Use only letters, digits and these symbols.
+
+Template: openobserve/reset_root
+Type: boolean
+Default: false
+Description: Reset the OpenObserve root account from the environment file?
+ Select Yes to reset the root account using ZO_ROOT_USER_EMAIL and
+ ZO_ROOT_USER_PASSWORD from /etc/openobserve/openobserve.env. The service
+ must be stopped before this operation.
 TEMPLATES
 cat >"$root/DEBIAN/config" <<'CONFIG'
 #!/bin/sh
@@ -71,6 +79,12 @@ if [ "$1" = configure ] && [ ! -e /etc/openobserve/openobserve.env ]; then
     db_input high openobserve/password_invalid || true
     db_go || true
   done
+fi
+if [ "$1" = reconfigure ]; then
+  db_set openobserve/reset_root false
+  db_fset openobserve/reset_root seen false
+  db_input high openobserve/reset_root || true
+  db_go || true
 fi
 exit 0
 CONFIG
@@ -110,6 +124,30 @@ case "$1" in
     fi
     chown root:root /etc/openobserve/openobserve.env
     chmod 0600 /etc/openobserve/openobserve.env
+    if [ "${DEBCONF_RECONFIGURE:-}" = 1 ]; then
+      db_get openobserve/reset_root
+      if [ "$RET" = true ]; then
+        if systemctl is-active --quiet openobserve.service; then
+          echo "OpenObserve is running. Stop openobserve.service before resetting root credentials." >&2
+          exit 1
+        fi
+        if [ ! -r /etc/openobserve/openobserve.env ]; then
+          echo "Cannot read /etc/openobserve/openobserve.env." >&2
+          exit 1
+        fi
+        set -a
+        . /etc/openobserve/openobserve.env
+        set +a
+        : "${ZO_ROOT_USER_EMAIL:?ZO_ROOT_USER_EMAIL is missing from openobserve.env}"
+        : "${ZO_ROOT_USER_PASSWORD:?ZO_ROOT_USER_PASSWORD is missing from openobserve.env}"
+        runuser -u openobserve -- env \
+          "ZO_ROOT_USER_EMAIL=$ZO_ROOT_USER_EMAIL" \
+          "ZO_ROOT_USER_PASSWORD=$ZO_ROOT_USER_PASSWORD" \
+          "ZO_DATA_DIR=${ZO_DATA_DIR:-/var/lib/openobserve}" \
+          /usr/bin/openobserve reset -c root
+        db_set openobserve/reset_root false
+      fi
+    fi
     systemctl daemon-reload || true
     ;;
 esac
