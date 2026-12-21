@@ -21,17 +21,17 @@ jobs:
     runs-on: ubuntu-24.04
     environment:
       name: github-pages
-      url: \${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
       - name: Install repository tools
-        run: sudo apt-get update && sudo apt-get install -y aptly apt-utils gnupg
+        run: sudo apt-get update && sudo apt-get install -y apt-utils gnupg
       - name: Download latest three package releases
         env:
-          GH_TOKEN: \${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           mkdir -p repo/pool/main/o/openobserve/amd64 repo/pool/main/o/openobserve/arm64
@@ -41,8 +41,8 @@ jobs:
               grep -E '^openobserve-v[0-9]+\.[0-9]+\.[0-9]+$' |
               sort -V | tail -n 3
           )
-          test "\${#tags[@]}" -gt 0
-          for tag in "\${tags[@]}"; do
+          test "${#tags[@]}" -gt 0
+          for tag in "${tags[@]}"; do
             mkdir -p "downloads/$tag"
             gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern '*.deb' --dir "downloads/$tag"
             for package in "downloads/$tag"/*.deb; do
@@ -58,13 +58,14 @@ jobs:
       - name: Generate APT indices
         run: |
           set -euo pipefail
+          cd repo
           for arch in amd64 arm64; do
-            mkdir -p "repo/dists/stable/main/binary-$arch"
-            apt-ftparchive packages "repo/pool/main/o/openobserve/$arch" \
-              > "repo/dists/stable/main/binary-$arch/Packages"
-            gzip -9 -kf "repo/dists/stable/main/binary-$arch/Packages"
+            mkdir -p "dists/stable/main/binary-$arch"
+            apt-ftparchive packages "pool/main/o/openobserve/$arch" \
+              > "dists/stable/main/binary-$arch/Packages"
+            gzip -9 -kf "dists/stable/main/binary-$arch/Packages"
           done
-          cat > repo/apt-ftparchive.conf <<'EOF'
+          cat > apt-ftparchive.conf <<'EOF'
           APT::FTPArchive::Release {
             Origin "iwikus";
             Label "OpenObserve DEB";
@@ -75,11 +76,11 @@ jobs:
             Description "Unofficial OpenObserve OSS packages for Debian and Ubuntu";
           };
           EOF
-          apt-ftparchive -c repo/apt-ftparchive.conf release repo/dists/stable > repo/dists/stable/Release
+          apt-ftparchive -c apt-ftparchive.conf release dists/stable > dists/stable/Release
       - name: Sign repository metadata
         env:
-          APT_GPG_PRIVATE_KEY: \${{ secrets.APT_GPG_PRIVATE_KEY }}
-          APT_GPG_PASSPHRASE: \${{ secrets.APT_GPG_PASSPHRASE }}
+          APT_GPG_PRIVATE_KEY: ${{ secrets.APT_GPG_PRIVATE_KEY }}
+          APT_GPG_PASSPHRASE: ${{ secrets.APT_GPG_PASSPHRASE }}
         run: |
           set -euo pipefail
           test -n "$APT_GPG_PRIVATE_KEY"
