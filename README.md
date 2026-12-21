@@ -42,7 +42,7 @@ The workflow can be started from **Actions → Build OpenObserve DEB → Run wor
 
 For a local build, install curl, jq, file, openssl, binutils, and dpkg-dev, export the upstream checksums, then run:
 
-\`\`\`bash
+```bash
 export OPENOBSERVE_SHA256_AMD64='...'
 export OPENOBSERVE_SHA256_ARM64='...'
 
@@ -51,7 +51,7 @@ arch=amd64 # or arm64
 mkdir -p "build/$arch" dist
 bash scripts/download-upstream.sh "$version" "$arch"
 bash scripts/build-package.sh "$version" "$arch"
-\`\`\`
+```
 
 The archive URL follows the official upstream downloadO2.sh implementation for the opensource edition. The package builder itself does not compile OpenObserve.
 
