@@ -47,7 +47,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install build dependencies
-        run: sudo apt-get update && sudo apt-get install -y curl file openssl dpkg-dev
+        run: sudo apt-get update && sudo apt-get install -y curl file openssl dpkg-dev binutils
       - name: Download and verify upstream binary
         env:
           OPENOBSERVE_SHA256_AMD64: ${{ vars.OPENOBSERVE_SHA256_AMD64 }}
@@ -57,6 +57,14 @@ jobs:
           bash scripts/download-upstream.sh "${{ needs.select-version.outputs.version }}" "${{ matrix.arch }}"
       - name: Build Debian package
         run: bash scripts/build-package.sh "${{ needs.select-version.outputs.version }}" "${{ matrix.arch }}"
+      - name: Validate package metadata and maintainer scripts
+        run: |
+          package="dist/openobserve_${{ needs.select-version.outputs.version }}-1_${{ matrix.arch }}.deb"
+          test "$(dpkg-deb -f "$package" Package)" = openobserve
+          test "$(dpkg-deb -f "$package" Architecture)" = "${{ matrix.arch }}"
+          dpkg-deb --control "$package" "$RUNNER_TEMP/openobserve-control"
+          sh -n "$RUNNER_TEMP/openobserve-control/postinst"
+          sh -n "$RUNNER_TEMP/openobserve-control/prerm"
       - uses: actions/upload-artifact@v4
         with:
           name: openobserve-${{ needs.select-version.outputs.version }}-${{ matrix.arch }}
