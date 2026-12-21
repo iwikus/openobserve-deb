@@ -40,8 +40,8 @@ Description: OpenObserve root user password:
 Template: openobserve/password_invalid
 Type: error
 Description: Invalid OpenObserve root password
-Use 8-128 characters with lowercase and uppercase letters, a digit,
-and at least one of @ % + !. Use only letters, digits and these symbols.
+ Use 8-128 characters with lowercase and uppercase letters, a digit,
+ and at least one of @ % + !. Use only letters, digits and these symbols.
 
 Template: openobserve/reset_root
 Type: boolean
