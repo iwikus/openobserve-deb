@@ -2,19 +2,23 @@
 
 Unofficial Debian packages for [OpenObserve OSS](https://openobserve.ai/), targeting Debian and Ubuntu on **amd64** and **arm64**. The packages use the regular non-SIMD upstream binaries.
 
-> **Status: early implementation / not production-ready.** The packaging scripts and weekly release workflow are in place, but automatic retrieval of the official OSS SHA256 values is not yet implemented and the packages still need installation/runtime testing on supported Debian and Ubuntu releases. APT publication is not enabled yet.
+> **Status: early implementation / not production-ready.** The weekly build and package workflows are in place, but installation/runtime testing on supported Debian and Ubuntu releases is still required. APT publication is not yet validated.
 
 ## Current implementation
 
 - A weekly upstream check runs every Monday at 06:00 UTC.
 - Only final version tags matching vMAJOR.MINOR.PATCH are accepted. Drafts, prereleases, rc, alpha, beta, and other suffixed versions are excluded.
 - Builds target amd64 and arm64 using the official OpenObserve OSS binary download endpoint; no SIMD variant is selected.
-- Each downloaded archive must match the SHA256 value supplied through GitHub Actions repository variables. A missing checksum or mismatch stops the build.
 - Successful builds are attached to a GitHub Release named openobserve-vVERSION.
 
-### Upstream integrity verification
+### Upstream downloads
 
-The OSS binary URL is documented by OpenObserve's official `downloadO2.sh` script. However, the official checksum is currently shown by the interactive Downloads page, and a stable machine-readable OSS checksum source has not yet been verified. The downloader therefore fails closed rather than accepting a locally calculated checksum or a manually maintained GitHub variable. No checksum secrets or variables are required.
+The downloader uses the same OSS URLs as the official Downloads page's **Manual download** section:
+
+- `https://downloads.openobserve.ai/releases/openobserve/vVERSION/openobserve-vVERSION-linux-amd64.tar.gz`
+- `https://downloads.openobserve.ai/releases/openobserve/vVERSION/openobserve-vVERSION-linux-arm64.tar.gz`
+
+The page also provides **Show SHA256** for each archive. The current workflow downloads the official archive directly; automated retrieval and comparison of the displayed SHA256 is still to be added. Do not treat a locally calculated checksum as the publisher's checksum.
 
 ## Package behavior
 
@@ -43,7 +47,7 @@ bash scripts/download-upstream.sh "$version" "$arch"
 bash scripts/build-package.sh "$version" "$arch"
 ```
 
-The intended archive URL follows the official upstream downloadO2.sh implementation for the opensource edition. The downloader currently stops until an official machine-readable OSS checksum source is implemented. The package builder itself does not compile OpenObserve.
+The archive URL follows the official upstream downloadO2.sh implementation for the opensource edition. The package builder itself does not compile OpenObserve.
 
 ## APT repository
 
