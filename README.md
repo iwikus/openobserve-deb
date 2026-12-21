@@ -23,7 +23,7 @@ sudo apt update
 sudo apt install openobserve
 ```
 
-During installation, APT asks for the initial root email and password. The password must be 8-128 characters and contain lowercase and uppercase letters, a digit, and a special character. If installation runs non-interactively, a random password is generated instead.
+During installation, APT asks for the initial root email and password. The password must be 8-128 characters and contain lowercase and uppercase letters, a digit, and one of `@`, `%`, `+` or `!`. If installation runs non-interactively, a random password is generated instead.
 
 The service is **not started automatically**. Before starting it, you can edit:
 
@@ -78,7 +78,7 @@ version=1.2.0
 arch=amd64 # or arm64
 mkdir -p "build/$arch" dist
 bash scripts/download-upstream.sh "$version" "$arch"
-bash scripts/build-package.sh "$version" "$arch" # optional third argument: Debian revision
+revision=1 # increment this when repackaging the same upstream version\nbash scripts/build-package.sh "$version" "$arch" "$revision"
 ```
 
 The APT repository is hosted on GitHub Pages and signed with GPG. It retains the three newest upstream releases. To rebuild an existing release with packaging changes, run the build workflow manually with its Debian package revision set to 2 (or higher).
