@@ -78,7 +78,8 @@ version=1.2.0
 arch=amd64 # or arm64
 mkdir -p "build/$arch" dist
 bash scripts/download-upstream.sh "$version" "$arch"
-revision=1 # increment this when repackaging the same upstream version\nbash scripts/build-package.sh "$version" "$arch" "$revision"
+revision=1 # increment this when repackaging the same upstream version
+bash scripts/build-package.sh "$version" "$arch" "$revision"
 ```
 
 The APT repository is hosted on GitHub Pages and signed with GPG. It retains the three newest upstream releases. To rebuild an existing release with packaging changes, run the build workflow manually with its Debian package revision set to 2 (or higher).
