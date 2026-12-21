@@ -57,7 +57,28 @@ The archive URL follows the official upstream downloadO2.sh implementation for t
 
 ## APT repository
 
-APT publishing is not yet activated. It will be added after the package build and install lifecycle have been tested. Do not configure clients against a guessed repository URL.
+The signed APT repository is published to GitHub Pages after a successful package release. Before enabling it:
+
+1. In **Settings → Pages**, set the source to **GitHub Actions**.
+2. Create a dedicated repository-signing key on a secure workstation (RSA 4096 is a conservative compatibility choice).
+3. Add the armored private key as Actions secret APT_GPG_PRIVATE_KEY and its passphrase as APT_GPG_PASSPHRASE.
+4. Run **Actions → Publish APT repository** once, or let it run after the next successful package build.
+
+The workflow retains the three newest packaged versions in the repository and signs Release metadata. The public key is published as public.key.
+
+After Pages is deployed, install the repository key and source:
+
+```bash
+sudo install -d -m 0755 /usr/share/keyrings
+curl -fsSL https://iwikus.github.io/openobserve-deb/public.key |
+  gpg --dearmor | sudo tee /usr/share/keyrings/openobserve-deb.gpg >/dev/null
+echo "deb [arch=amd64,arm64 signed-by=/usr/share/keyrings/openobserve-deb.gpg] https://iwikus.github.io/openobserve-deb stable main" |
+  sudo tee /etc/apt/sources.list.d/openobserve.list
+sudo apt update
+sudo apt install openobserve
+```
+
+Do not add this source until the first Pages deployment has completed and the public key URL is available.
 
 ## Licensing and relationship to upstream
 
