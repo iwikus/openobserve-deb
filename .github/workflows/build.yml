@@ -17,21 +17,21 @@ jobs:
   select-version:
     runs-on: ubuntu-24.04
     outputs:
-      version: \${{ steps.version.outputs.version }}
-      build: \${{ steps.version.outputs.build }}
+      version: ${{ steps.version.outputs.version }}
+      build: ${{ steps.version.outputs.build }}
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update && sudo apt-get install -y jq
       - id: version
         env:
-          REQUESTED_VERSION: \${{ inputs.version }}
-          GH_TOKEN: \${{ github.token }}
+          REQUESTED_VERSION: ${{ inputs.version }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           if [ -n "$REQUESTED_VERSION" ]; then
             version="$(printf '%s' "$REQUESTED_VERSION" | sed 's/^v//')"
             [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Only final stable versions are accepted." >&2; exit 1; }
           else
-            version="$(scripts/latest-stable-version.sh)"
+            version="$(bash scripts/latest-stable-version.sh)"
           fi
           tag="openobserve-v$version"
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then echo "build=false" >> "$GITHUB_OUTPUT"; else echo "build=true" >> "$GITHUB_OUTPUT"; fi
@@ -50,16 +50,16 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y curl file openssl dpkg-dev
       - name: Download and verify upstream binary
         env:
-          OPENOBSERVE_SHA256_AMD64: \${{ vars.OPENOBSERVE_SHA256_AMD64 }}
-          OPENOBSERVE_SHA256_ARM64: \${{ vars.OPENOBSERVE_SHA256_ARM64 }}
+          OPENOBSERVE_SHA256_AMD64: ${{ vars.OPENOBSERVE_SHA256_AMD64 }}
+          OPENOBSERVE_SHA256_ARM64: ${{ vars.OPENOBSERVE_SHA256_ARM64 }}
         run: |
-          mkdir -p "build/\${{ matrix.arch }}" dist
-          scripts/download-upstream.sh "\${{ needs.select-version.outputs.version }}" "\${{ matrix.arch }}"
+          mkdir -p "build/${{ matrix.arch }}" dist
+          bash scripts/download-upstream.sh "${{ needs.select-version.outputs.version }}" "${{ matrix.arch }}"
       - name: Build Debian package
-        run: scripts/build-package.sh "\${{ needs.select-version.outputs.version }}" "\${{ matrix.arch }}"
+        run: bash scripts/build-package.sh "${{ needs.select-version.outputs.version }}" "${{ matrix.arch }}"
       - uses: actions/upload-artifact@v4
         with:
-          name: openobserve-\${{ needs.select-version.outputs.version }}-\${{ matrix.arch }}
+          name: openobserve-${{ needs.select-version.outputs.version }}-${{ matrix.arch }}
           path: dist/*.deb
           if-no-files-found: error
           retention-days: 30
@@ -70,13 +70,13 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          pattern: openobserve-\${{ needs.select-version.outputs.version }}-*
+          pattern: openobserve-${{ needs.select-version.outputs.version }}-*
           path: dist
           merge-multiple: true
       - name: Create GitHub release
         env:
-          GH_TOKEN: \${{ github.token }}
-          VERSION: \${{ needs.select-version.outputs.version }}
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.select-version.outputs.version }}
         run: |
           test "$(find dist -maxdepth 1 -name '*.deb' | wc -l)" -eq 2
           gh release create "openobserve-v$VERSION" dist/*.deb --repo "$GITHUB_REPOSITORY" --title "OpenObserve $VERSION Debian packages" --notes "Unofficial OpenObserve OSS packages. Architectures: amd64 and arm64; no SIMD."
