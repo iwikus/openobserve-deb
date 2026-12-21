@@ -1,18 +1,19 @@
 #!/usr/bin/env bash
 set -euo pipefail
-if [[ $# -ne 2 ]]; then echo "Usage: $0 VERSION amd64|arm64" >&2; exit 2; fi
-version="$1"; arch="$2"
+if [[ $# -lt 2 || $# -gt 3 ]]; then echo "Usage: $0 VERSION amd64|arm64 [DEBIAN_REVISION]" >&2; exit 2; fi
+version="$1"; arch="$2"; revision="${3:-1}"
 [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Invalid stable version: $version" >&2; exit 2; }
 [[ "$arch" == amd64 || "$arch" == arm64 ]] || { echo "Unsupported architecture: $arch" >&2; exit 2; }
+[[ "$revision" =~ ^[0-9]+$ ]] || { echo "Invalid Debian revision: $revision" >&2; exit 2; }
 root="build/package-$arch"
-package="dist/openobserve_${version}-1_${arch}.deb"
+package="dist/openobserve_${version}-${revision}_${arch}.deb"
 rm -rf "$root"
 mkdir -p "$root/DEBIAN" "$root/usr/bin" "$root/usr/lib/systemd/system" "$root/etc/openobserve"
 install -m 0755 "build/$arch/openobserve" "$root/usr/bin/openobserve"
 install -m 0644 debian/openobserve.service "$root/usr/lib/systemd/system/openobserve.service"
 cat >"$root/DEBIAN/control" <<CONTROL
 Package: openobserve
-Version: ${version}-1
+Version: ${version}-${revision}
 Section: admin
 Priority: optional
 Architecture: $arch
