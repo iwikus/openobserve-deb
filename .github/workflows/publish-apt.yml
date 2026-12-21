@@ -1,0 +1,105 @@
+name: Publish APT repository
+
+on:
+  workflow_run:
+    workflows: ["Build OpenObserve DEB"]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: \${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+      - name: Install repository tools
+        run: sudo apt-get update && sudo apt-get install -y aptly apt-utils gnupg
+      - name: Download latest three package releases
+        env:
+          GH_TOKEN: \${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p repo/pool/main/o/openobserve/amd64 repo/pool/main/o/openobserve/arm64
+          mapfile -t tags < <(
+            gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName \
+              --jq '.[].tagName' |
+              grep -E '^openobserve-v[0-9]+\.[0-9]+\.[0-9]+$' |
+              sort -V | tail -n 3
+          )
+          test "\${#tags[@]}" -gt 0
+          for tag in "\${tags[@]}"; do
+            mkdir -p "downloads/$tag"
+            gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern '*.deb' --dir "downloads/$tag"
+            for package in "downloads/$tag"/*.deb; do
+              arch="$(dpkg-deb -f "$package" Architecture)"
+              case "$arch" in
+                amd64|arm64) install -m 0644 "$package" "repo/pool/main/o/openobserve/$arch/" ;;
+                *) echo "Unexpected package architecture: $arch" >&2; exit 1 ;;
+              esac
+            done
+          done
+          test -n "$(find repo/pool/main/o/openobserve/amd64 -name '*.deb' -print -quit)"
+          test -n "$(find repo/pool/main/o/openobserve/arm64 -name '*.deb' -print -quit)"
+      - name: Generate APT indices
+        run: |
+          set -euo pipefail
+          for arch in amd64 arm64; do
+            mkdir -p "repo/dists/stable/main/binary-$arch"
+            apt-ftparchive packages "repo/pool/main/o/openobserve/$arch" \
+              > "repo/dists/stable/main/binary-$arch/Packages"
+            gzip -9 -kf "repo/dists/stable/main/binary-$arch/Packages"
+          done
+          cat > repo/apt-ftparchive.conf <<'EOF'
+          APT::FTPArchive::Release {
+            Origin "iwikus";
+            Label "OpenObserve DEB";
+            Suite "stable";
+            Codename "stable";
+            Architectures "amd64 arm64";
+            Components "main";
+            Description "Unofficial OpenObserve OSS packages for Debian and Ubuntu";
+          };
+          EOF
+          apt-ftparchive -c repo/apt-ftparchive.conf release repo/dists/stable > repo/dists/stable/Release
+      - name: Sign repository metadata
+        env:
+          APT_GPG_PRIVATE_KEY: \${{ secrets.APT_GPG_PRIVATE_KEY }}
+          APT_GPG_PASSPHRASE: \${{ secrets.APT_GPG_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          test -n "$APT_GPG_PRIVATE_KEY"
+          test -n "$APT_GPG_PASSPHRASE"
+          export GNUPGHOME="$RUNNER_TEMP/apt-gpg"
+          mkdir -m 0700 "$GNUPGHOME"
+          printf '%s\n' "$APT_GPG_PRIVATE_KEY" | gpg --batch --import
+          fingerprint="$(gpg --batch --with-colons --list-secret-keys | awk -F: '$1 == "fpr" { print $10; exit }')"
+          test -n "$fingerprint"
+          gpg --batch --yes --pinentry-mode loopback --passphrase "$APT_GPG_PASSPHRASE" \
+            --local-user "$fingerprint" --clearsign \
+            --output repo/dists/stable/InRelease repo/dists/stable/Release
+          gpg --batch --yes --pinentry-mode loopback --passphrase "$APT_GPG_PASSPHRASE" \
+            --local-user "$fingerprint" --detach-sign \
+            --output repo/dists/stable/Release.gpg repo/dists/stable/Release
+          gpg --batch --armor --export "$fingerprint" > repo/public.key
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: repo
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
