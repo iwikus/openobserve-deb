@@ -20,3 +20,7 @@ binary="$(find "$workdir" -type f -name openobserve -print -quit)"
 mkdir -p "build/$arch"
 install -m 0755 "$binary" "build/$arch/openobserve"
 file "build/$arch/openobserve"
+case "$arch" in
+  amd64) readelf -h "build/$arch/openobserve" | grep -Eq "Machine:.*(X86-64|Advanced Micro Devices)" ;;
+  arm64) readelf -h "build/$arch/openobserve" | grep -Eq "Machine:.*AArch64" ;;
+esac
