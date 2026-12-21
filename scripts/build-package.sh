@@ -5,14 +5,14 @@ version="$1"; arch="$2"
 [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Invalid stable version: $version" >&2; exit 2; }
 [[ "$arch" == amd64 || "$arch" == arm64 ]] || { echo "Unsupported architecture: $arch" >&2; exit 2; }
 root="build/package-$arch"
-package="dist/openobserve_\${version}-1_\${arch}.deb"
+package="dist/openobserve_${version}-1_${arch}.deb"
 rm -rf "$root"
 mkdir -p "$root/DEBIAN" "$root/usr/bin" "$root/usr/lib/systemd/system" "$root/etc/openobserve"
 install -m 0755 "build/$arch/openobserve" "$root/usr/bin/openobserve"
 install -m 0644 debian/openobserve.service "$root/usr/lib/systemd/system/openobserve.service"
 cat >"$root/DEBIAN/control" <<CONTROL
 Package: openobserve
-Version: \${version}-1
+Version: ${version}-1
 Section: admin
 Priority: optional
 Architecture: $arch
@@ -22,9 +22,6 @@ Homepage: https://openobserve.ai/
 Description: OpenObserve observability platform (OSS)
  Unofficial Debian package of the OpenObserve OSS binary.
 CONTROL
-cat >"$root/DEBIAN/conffiles" <<'CONFFILES'
-/etc/openobserve/openobserve.env
-CONFFILES
 cat >"$root/DEBIAN/postinst" <<'POSTINST'
 #!/bin/sh
 set -e
