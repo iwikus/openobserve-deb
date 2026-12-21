@@ -53,13 +53,15 @@ The web interface listens on port **5080** by default.
 
 The `ZO_ROOT_USER_EMAIL` and `ZO_ROOT_USER_PASSWORD` values in the environment file are used to create the root account on the **first startup only**. Changing them later does not change the existing account.
 
-After the first startup, change the account credentials in the OpenObserve UI under **IAM / Users**. If you need to reset the root credentials because you cannot log in, stop the service, update the two values in the environment file, and run:
+After the first startup, change the account credentials in the OpenObserve UI under **IAM / Users**. Editing the environment file alone does not update the existing account.
+
+If you are locked out, stop the service and use the upstream reset command with the new credentials and the same data directory:
 
 ```bash
 sudo systemctl stop openobserve
 sudo -u openobserve env \
-  ZO_ROOT_USER_EMAIL="$(sudo sed -n 's/^ZO_ROOT_USER_EMAIL=//p' /etc/openobserve/openobserve.env)" \
-  ZO_ROOT_USER_PASSWORD="$(sudo sed -n 's/^ZO_ROOT_USER_PASSWORD=//p' /etc/openobserve/openobserve.env)" \
+  ZO_ROOT_USER_EMAIL='new@example.com' \
+  ZO_ROOT_USER_PASSWORD='NewPassword#123' \
   ZO_DATA_DIR=/var/lib/openobserve \
   /usr/bin/openobserve reset -c root
 sudo systemctl start openobserve
@@ -76,10 +78,10 @@ version=1.2.0
 arch=amd64 # or arm64
 mkdir -p "build/$arch" dist
 bash scripts/download-upstream.sh "$version" "$arch"
-bash scripts/build-package.sh "$version" "$arch"
+bash scripts/build-package.sh "$version" "$arch" # optional third argument: Debian revision
 ```
 
-The APT repository is hosted on GitHub Pages and signed with GPG. It retains the three newest package versions.
+The APT repository is hosted on GitHub Pages and signed with GPG. It retains the three newest upstream releases. To rebuild an existing release with packaging changes, run the build workflow manually with its Debian package revision set to 2 (or higher).
 
 ## Licensing
 
