@@ -65,6 +65,7 @@ jobs:
           dpkg-deb --control "$package" "$RUNNER_TEMP/openobserve-control"
           sh -n "$RUNNER_TEMP/openobserve-control/postinst"
           sh -n "$RUNNER_TEMP/openobserve-control/prerm"
+          sh -n "$RUNNER_TEMP/openobserve-control/postrm"
       - uses: actions/upload-artifact@v4
         with:
           name: openobserve-${{ needs.select-version.outputs.version }}-${{ matrix.arch }}
