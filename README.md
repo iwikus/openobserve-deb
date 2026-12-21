@@ -40,7 +40,7 @@ The systemd unit intentionally does not use ProtectSystem=strict, StateDirectory
 
 The workflow can be started from **Actions → Build OpenObserve DEB → Run workflow**. Leave the version empty to detect the latest stable upstream release, or enter a final version such as 1.2.0.
 
-For a local build, install curl, jq, file, openssl, and dpkg-dev, export the upstream checksums, then run:
+For a local build, install curl, jq, file, openssl, binutils, and dpkg-dev, export the upstream checksums, then run:
 
 \`\`\`bash
 export OPENOBSERVE_SHA256_AMD64='...'
