@@ -6,7 +6,7 @@ The package is assembled from the official OpenObserve OSS binary; this reposito
 - `../scripts/download-upstream.sh` — downloads the versioned OSS archive.
 - `../scripts/build-package.sh` — creates the architecture-specific binary package using `dpkg-deb`.
 
-During first installation, Debconf asks for the initial root email and password. If installation is non-interactive and no password is supplied, a random password is generated. The credentials are written to `/etc/openobserve/openobserve.env` with mode 0600. Existing configuration is not overwritten on upgrade.
+During first installation, Debconf asks for the initial root email and password. The password must be 8-128 characters and contain lowercase and uppercase letters, a digit, and one of @ % + !; only letters, digits and these symbols are accepted. If installation is non-interactive and no password is supplied, a random password is generated. The credentials are written to `/etc/openobserve/openobserve.env` with mode 0600. Existing configuration is not overwritten on upgrade.
 
 The service is not enabled or started by package installation. The administrator can edit the environment file before starting it with `systemctl enable --now openobserve`.
 
