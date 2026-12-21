@@ -24,6 +24,7 @@ jobs:
     outputs:
       version: ${{ steps.version.outputs.version }}
       build: ${{ steps.version.outputs.build }}
+      revision: ${{ steps.version.outputs.revision }}
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update && sudo apt-get install -y jq
@@ -40,7 +41,7 @@ jobs:
             version="$(bash scripts/latest-stable-version.sh)"
           fi
           revision="${REQUESTED_REVISION:-1}"
-          [[ "$revision" =~ ^[0-9]+$ ]] || { echo "Debian revision must be a positive integer." >&2; exit 1; }
+          [[ "$revision" =~ ^[1-9][0-9]*$ ]] || { echo "Debian revision must be a positive integer." >&2; exit 1; }
           tag="openobserve-v$version"
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 && [ "$revision" = "1" ]; then echo "build=false" >> "$GITHUB_OUTPUT"; else echo "build=true" >> "$GITHUB_OUTPUT"; fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
@@ -69,6 +70,7 @@ jobs:
           test "$(dpkg-deb -f "$package" Package)" = openobserve
           test "$(dpkg-deb -f "$package" Architecture)" = "${{ matrix.arch }}"
           dpkg-deb --control "$package" "$RUNNER_TEMP/openobserve-control"
+          sh -n "$RUNNER_TEMP/openobserve-control/config"
           sh -n "$RUNNER_TEMP/openobserve-control/postinst"
           sh -n "$RUNNER_TEMP/openobserve-control/prerm"
           sh -n "$RUNNER_TEMP/openobserve-control/postrm"
