@@ -17,7 +17,8 @@ Version: ${version}-${revision}
 Section: admin
 Priority: optional
 Architecture: $arch
-Depends: adduser, systemd, openssl, debconf
+Pre-Depends: debconf | debconf-2.0
+Depends: adduser, systemd, openssl
 Maintainer: openobserve-deb maintainers
 Homepage: https://openobserve.ai/
 Description: OpenObserve observability platform (OSS)
