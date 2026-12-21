@@ -55,17 +55,20 @@ The `ZO_ROOT_USER_EMAIL` and `ZO_ROOT_USER_PASSWORD` values in the environment f
 
 After the first startup, change the account credentials in the OpenObserve UI under **IAM / Users**. Editing the environment file alone does not update the existing account.
 
-If you are locked out, stop the service and use the upstream reset command with the new credentials and the same data directory:
+If you need to synchronize the root account with the credentials currently stored in the environment file (for example, after a lockout), run:
 
 ```bash
 sudo systemctl stop openobserve
-sudo -u openobserve env \
-  ZO_ROOT_USER_EMAIL='new@example.com' \
-  ZO_ROOT_USER_PASSWORD='NewPassword#123' \
-  ZO_DATA_DIR=/var/lib/openobserve \
-  /usr/bin/openobserve reset -c root
+sudo dpkg-reconfigure openobserve
+```
+
+Select **Yes** when asked to reset the root account. The package runs `openobserve reset -c root` using the current `ZO_ROOT_USER_EMAIL`, `ZO_ROOT_USER_PASSWORD`, and `ZO_DATA_DIR` values from `/etc/openobserve/openobserve.env`. It refuses to perform the reset while `openobserve.service` is running. Start the service again afterwards:
+
+```bash
 sudo systemctl start openobserve
 ```
+
+The reconfiguration does not change the environment file or ask you to enter the password again. Select **No** to leave the existing root account unchanged.
 
 ## Releases and builds
 
