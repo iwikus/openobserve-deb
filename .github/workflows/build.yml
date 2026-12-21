@@ -49,9 +49,6 @@ jobs:
       - name: Install build dependencies
         run: sudo apt-get update && sudo apt-get install -y curl file openssl dpkg-dev binutils
       - name: Download and verify upstream binary
-        env:
-          OPENOBSERVE_SHA256_AMD64: ${{ vars.OPENOBSERVE_SHA256_AMD64 }}
-          OPENOBSERVE_SHA256_ARM64: ${{ vars.OPENOBSERVE_SHA256_ARM64 }}
         run: |
           mkdir -p "build/${{ matrix.arch }}" dist
           bash scripts/download-upstream.sh "${{ needs.select-version.outputs.version }}" "${{ matrix.arch }}"
