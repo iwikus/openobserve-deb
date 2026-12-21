@@ -2,7 +2,7 @@
 
 Unofficial Debian packages for [OpenObserve OSS](https://openobserve.ai/), targeting Debian and Ubuntu on **amd64** and **arm64**. The packages use the regular non-SIMD upstream binaries.
 
-> **Status: early implementation / not production-ready.** The packaging scripts and weekly release workflow are in place, but the upstream-published SHA256 values must be configured and the packages still need installation/runtime testing on supported Debian and Ubuntu releases. APT publication is not enabled yet.
+> **Status: early implementation / not production-ready.** The packaging scripts and weekly release workflow are in place, but automatic retrieval of the official OSS SHA256 values is not yet implemented and the packages still need installation/runtime testing on supported Debian and Ubuntu releases. APT publication is not enabled yet.
 
 ## Current implementation
 
@@ -12,16 +12,9 @@ Unofficial Debian packages for [OpenObserve OSS](https://openobserve.ai/), targe
 - Each downloaded archive must match the SHA256 value supplied through GitHub Actions repository variables. A missing checksum or mismatch stops the build.
 - Successful builds are attached to a GitHub Release named openobserve-vVERSION.
 
-### Required repository variables
+### Upstream integrity verification
 
-Before the first build, add these under **Settings → Secrets and variables → Actions → Variables**:
-
-| Variable | Value |
-| --- | --- |
-| OPENOBSERVE_SHA256_AMD64 | SHA256 published by OpenObserve for the matching OSS amd64 archive |
-| OPENOBSERVE_SHA256_ARM64 | SHA256 published by OpenObserve for the matching OSS arm64 archive |
-
-These values must come from the upstream publisher for the exact version being built. Do not calculate a checksum locally and treat it as an upstream authenticity check. The workflow deliberately fails closed until both values are provided. When upstream changes version, update both variables before the scheduled build.
+The OSS binary URL is documented by OpenObserve's official `downloadO2.sh` script. However, the official checksum is currently shown by the interactive Downloads page, and a stable machine-readable OSS checksum source has not yet been verified. The downloader therefore fails closed rather than accepting a locally calculated checksum or a manually maintained GitHub variable. No checksum secrets or variables are required.
 
 ## Package behavior
 
@@ -40,12 +33,9 @@ The systemd unit intentionally does not use ProtectSystem=strict, StateDirectory
 
 The workflow can be started from **Actions → Build OpenObserve DEB → Run workflow**. Leave the version empty to detect the latest stable upstream release, or enter a final version such as 1.2.0.
 
-For a local build, install curl, jq, file, openssl, binutils, and dpkg-dev, export the upstream checksums, then run:
+For a local build, install curl, jq, file, openssl, binutils, and dpkg-dev, then run:
 
 ```bash
-export OPENOBSERVE_SHA256_AMD64='...'
-export OPENOBSERVE_SHA256_ARM64='...'
-
 version=1.2.0
 arch=amd64 # or arm64
 mkdir -p "build/$arch" dist
@@ -53,7 +43,7 @@ bash scripts/download-upstream.sh "$version" "$arch"
 bash scripts/build-package.sh "$version" "$arch"
 ```
 
-The archive URL follows the official upstream downloadO2.sh implementation for the opensource edition. The package builder itself does not compile OpenObserve.
+The intended archive URL follows the official upstream downloadO2.sh implementation for the opensource edition. The downloader currently stops until an official machine-readable OSS checksum source is implemented. The package builder itself does not compile OpenObserve.
 
 ## APT repository
 
