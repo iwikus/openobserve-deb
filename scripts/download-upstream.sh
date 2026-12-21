@@ -4,11 +4,15 @@ if [[ $# -ne 2 ]]; then echo "Usage: $0 VERSION amd64|arm64" >&2; exit 2; fi
 version="$1"; arch="$2"
 [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Refusing non-final version: $version" >&2; exit 2; }
 [[ "$arch" == amd64 || "$arch" == arm64 ]] || { echo "Unsupported architecture: $arch" >&2; exit 2; }
-checksum_var="OPENOBSERVE_SHA256_$(printf '%s' "$arch" | tr '[:lower:]' '[:upper:]')"
-expected="$(printenv "$checksum_var" || true)"
-if [[ ! "$expected" =~ ^[[:xdigit:]]{64}$ ]]; then echo "Missing/invalid $checksum_var. Set the SHA256 published by OpenObserve." >&2; exit 3; fi
-base="https://downloads.openobserve.ai/releases/openobserve/$version"
-archive="openobserve-$version-linux-$arch.tar.gz"
+# The upstream OSS checksum is currently exposed through the interactive
+# Downloads page, but a stable machine-readable OSS checksum endpoint has not
+# yet been verified. Never substitute a locally calculated digest or a
+# user-maintained value for the publisher's checksum.
+echo "No verified machine-readable OpenObserve OSS SHA256 source is configured; refusing to download." >&2
+echo "Resolve the official checksum from https://openobserve.ai/downloads/ before enabling this build." >&2
+exit 3
+base="https://downloads.openobserve.ai/releases/openobserve/v$version"
+archive="openobserve-v$version-linux-$arch.tar.gz"
 workdir="$(mktemp -d)"
 trap 'rm -rf "$workdir"' EXIT
 curl --fail --silent --show-error --location --retry 3 "$base/$archive" -o "$workdir/$archive"
