@@ -135,17 +135,21 @@ case "$1" in
           echo "Cannot read /etc/openobserve/openobserve.env." >&2
           exit 1
         fi
-        set -a
-        . /etc/openobserve/openobserve.env
-        set +a
+        read_env_value() {
+          sed -n "s/^$1=//p" /etc/openobserve/openobserve.env | tail -n 1
+        }
+        ZO_ROOT_USER_EMAIL="$(read_env_value ZO_ROOT_USER_EMAIL)"
+        ZO_ROOT_USER_PASSWORD="$(read_env_value ZO_ROOT_USER_PASSWORD)"
+        ZO_DATA_DIR="$(read_env_value ZO_DATA_DIR)"
         : "${ZO_ROOT_USER_EMAIL:?ZO_ROOT_USER_EMAIL is missing from openobserve.env}"
         : "${ZO_ROOT_USER_PASSWORD:?ZO_ROOT_USER_PASSWORD is missing from openobserve.env}"
+        db_set openobserve/reset_root false
+        db_stop
         runuser -u openobserve -- env \
           "ZO_ROOT_USER_EMAIL=$ZO_ROOT_USER_EMAIL" \
           "ZO_ROOT_USER_PASSWORD=$ZO_ROOT_USER_PASSWORD" \
           "ZO_DATA_DIR=${ZO_DATA_DIR:-/var/lib/openobserve}" \
           /usr/bin/openobserve reset -c root
-        db_set openobserve/reset_root false
       fi
     fi
     systemctl daemon-reload || true
