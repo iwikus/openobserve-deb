@@ -29,6 +29,39 @@ jobs:
         uses: actions/configure-pages@v5
       - name: Install repository tools
         run: sudo apt-get update && sudo apt-get install -y apt-utils gnupg
+      - name: Create repository landing page
+        run: |
+          mkdir -p repo
+          cat > repo/index.html <<'EOF'
+          <!doctype html>
+          <html lang="en">
+          <head>
+            <meta charset="utf-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1">
+            <title>OpenObserve APT Repository</title>
+            <style>
+              body { max-width: 760px; margin: 4rem auto; padding: 0 1.25rem; font: 16px/1.6 system-ui, sans-serif; color: #222; }
+              code, pre { background: #f3f4f6; border-radius: 5px; }
+              code { padding: .15rem .35rem; }
+              pre { padding: 1rem; overflow-x: auto; }
+              a { color: #0969da; }
+            </style>
+          </head>
+          <body>
+            <h1>OpenObserve APT Repository</h1>
+            <p>Unofficial community-maintained Debian and Ubuntu packages for <a href="https://github.com/openobserve/openobserve">OpenObserve OSS</a>.</p>
+            <h2>Install</h2>
+            <p>Add the repository signing key and APT source:</p>
+            <pre><code>sudo install -d -m 0755 /etc/apt/keyrings
+          curl -fsSL https://iwikus.github.io/openobserve-deb/public.key | sudo gpg --dearmor -o /etc/apt/keyrings/openobserve.gpg
+          echo "deb [arch=amd64,arm64 signed-by=/etc/apt/keyrings/openobserve.gpg] https://iwikus.github.io/openobserve-deb stable main" | sudo tee /etc/apt/sources.list.d/openobserve.list
+          sudo apt update
+          sudo apt install openobserve</code></pre>
+            <p>Supported architectures: <code>amd64</code> and <code>arm64</code>.</p>
+            <p><a href="https://github.com/iwikus/openobserve-deb">Packaging source</a> · <a href="https://github.com/iwikus/openobserve-deb/releases">Package releases</a> · <a href="./public.key">Repository signing key</a></p>
+          </body>
+          </html>
+          EOF
       - name: Download latest three package releases
         env:
           GH_TOKEN: ${{ github.token }}
@@ -87,7 +120,7 @@ jobs:
           test -n "$APT_GPG_PASSPHRASE"
           export GNUPGHOME="$RUNNER_TEMP/apt-gpg"
           mkdir -m 0700 "$GNUPGHOME"
-          printf '%s\n' "$APT_GPG_PRIVATE_KEY" | gpg --batch --import
+          printf '%s\\n' "$APT_GPG_PRIVATE_KEY" | gpg --batch --import
           fingerprint="$(gpg --batch --with-colons --list-secret-keys | awk -F: '$1 == "fpr" { print $10; exit }')"
           test -n "$fingerprint"
           gpg --batch --yes --pinentry-mode loopback --passphrase "$APT_GPG_PASSPHRASE" \
