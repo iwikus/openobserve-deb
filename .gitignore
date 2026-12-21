@@ -1,0 +1,24 @@
+# Debian package build artifacts
+*.deb
+*.udeb
+*.changes
+*.buildinfo
+*.dsc
+*.tar.*
+debian/.debhelper/
+debian/.debhelper-generated
+debian/files
+debian/openobserve/
+debian/tmp/
+debian/*.substvars
+debian/*.log
+
+# Local build and test output
+build/
+dist/
+*.log
+
+# Editors and operating systems
+.DS_Store
+.idea/
+.vscode/
