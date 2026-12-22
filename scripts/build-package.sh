@@ -11,6 +11,23 @@ rm -rf "$root"
 mkdir -p "$root/DEBIAN" "$root/usr/bin" "$root/usr/lib/systemd/system" "$root/etc/openobserve"
 install -m 0755 "build/$arch/openobserve" "$root/usr/bin/openobserve"
 install -m 0644 debian/openobserve.service "$root/usr/lib/systemd/system/openobserve.service"
+mkdir -p "$root/usr/share/doc/openobserve"
+if [ ! -s "build/upstream-changelog.md" ]; then
+  echo "Missing upstream changelog: build/upstream-changelog.md" >&2
+  exit 1
+fi
+install -m 0644 "build/upstream-changelog.md" "$root/usr/share/doc/openobserve/changelog.upstream"
+changelog_date="$(date -R)"
+cat >"$root/usr/share/doc/openobserve/changelog.Debian" <<CHANGELOG
+openobserve (${version}-${revision}) stable; urgency=medium
+
+  * Package OpenObserve OSS ${version} for ${arch}.
+  * Include the official upstream release notes in changelog.upstream.
+  * Provide the OpenObserve systemd service and Debian configuration integration.
+
+ -- openobserve-deb maintainers <packages@openobserve-deb.invalid>  ${changelog_date}
+CHANGELOG
+gzip -n -9 "$root/usr/share/doc/openobserve/changelog.Debian"
 cat >"$root/DEBIAN/control" <<CONTROL
 Package: openobserve
 Version: ${version}-${revision}
