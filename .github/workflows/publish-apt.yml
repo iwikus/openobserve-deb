@@ -88,6 +88,20 @@ jobs:
           done
           test -n "$(find repo/pool/main/o/openobserve/amd64 -name '*.deb' -print -quit)"
           test -n "$(find repo/pool/main/o/openobserve/arm64 -name '*.deb' -print -quit)"
+          # Publish Debian changelogs using APT's standard @CHANGEPATH@ layout.
+          mkdir -p repo/changelogs/main/o/openobserve
+          while IFS= read -r -d '' package; do
+            version="$(dpkg-deb -f "$package" Version)"
+            temp="$(mktemp -d)"
+            dpkg-deb --extract "$package" "$temp"
+            changelog="$temp/usr/share/doc/openobserve/changelog.Debian.gz"
+            if [ ! -s "$changelog" ]; then
+              echo "Missing Debian changelog in $package" >&2
+              exit 1
+            fi
+            gzip -dc "$changelog" > "repo/changelogs/main/o/openobserve/openobserve_${version}_changelog"
+            rm -rf "$temp"
+          done < <(find repo/pool/main/o/openobserve/amd64 -name 'openobserve_*.deb' -print0)
       - name: Generate APT indices
         run: |
           set -euo pipefail
@@ -107,6 +121,7 @@ jobs:
             Architectures "amd64 arm64";
             Components "main";
             Description "Unofficial OpenObserve OSS packages for Debian and Ubuntu";
+            Changelogs "https://iwikus.github.io/openobserve-deb/changelogs/@CHANGEPATH@_changelog";
           };
           EOF
           apt-ftparchive -c apt-ftparchive.conf release dists/stable > dists/stable/Release
