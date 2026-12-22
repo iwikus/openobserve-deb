@@ -14,4 +14,4 @@ The root credentials in the environment file are used only on first startup. Lat
 
 The service runs as `openobserve:openobserve`. If `ZO_DATA_DIR` is changed to a custom path, the administrator must grant that account write access to the selected directory.
 
-Supported architectures are amd64 and arm64. Only the standard non-SIMD upstream binaries are packaged.
+Supported architectures are amd64 and arm64. Only the standard non-SIMD upstream binaries are packaged. The package installs the Debian packaging history as `/usr/share/doc/openobserve/changelog.Debian.gz` and the matching official OSS release notes as `/usr/share/doc/openobserve/changelog.upstream`.
